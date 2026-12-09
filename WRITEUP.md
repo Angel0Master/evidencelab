@@ -46,12 +46,12 @@ En la primera ejecución real, el sistema recomendó **"Accept" con confianza al
 
 ## Detalles de ejecución
 
-- **Modelos:** Google Gemini `gemini-3.8-flash` (revisión y reproducción) y `gemini-3.6-flash` (consejo crítico) vía API `generateContent`; `gemini-3-flash-preview` probado y descartado. Adaptadores para OpenAI y Anthropic incluidos.
-- **Llamadas por artículo:** 3 (reproducción, revisión, consejo).
+- **Modelos:** Google Gemini `gemini-3.8-flash` (revisión y reproducción) y `gemini-3.6-flash` (consejo crítico); `gemini-3.5-flash-lite` solo para la capa retórica de Meigs, tras dos tiempos de espera agotados con 3.8. Todo vía la API `generateContent`; `gemini-3-flash-preview` probado y descartado. Adaptadores para OpenAI y Anthropic incluidos.
+- **Llamadas por artículo:** 4 (reproducción, revisión, consejo, capa retórica).
 - **Variable de entorno:** `GEMINI_API_KEY` (o `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` con `--provider`).
-- **Tiempo:** entre 1,5 y 15 minutos por artículo, según la carga de la API (medido: 456 s para 5 artículos en horario normal; 74 min en una madrugada con la API saturada y reintentos).
-- **Coste estimado:** ≈USD 0,14 por artículo con consejo (USD 0,70 la colección) a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). ≈74.000 tokens de entrada y ≈23.000 de salida por artículo.
-- **Software:** Python 3.12, pypdf 6.4.1, openpyxl 3.1.5, pandas 3.0.1, python-docx 1.2.0. 117 pruebas automatizadas.
+- **Tiempo:** revisión entre 1,5 y 15 minutos por artículo según la carga de la API, más 3–7 min de consejo y 4–16 min de capa retórica (medido: 456 s para 5 artículos en horario normal; 74 min en una madrugada con la API saturada y reintentos).
+- **Coste estimado:** ≈USD 0,16 por artículo con consejo y capa retórica (USD 0,80 la colección; detalle por artículo en cada dossier) a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). ≈74.000 tokens de entrada y ≈23.000 de salida por artículo.
+- **Software:** Python 3.12, pypdf 6.4.1, openpyxl 3.1.5, pandas 3.0.1, python-docx 1.2.0. 120 pruebas automatizadas.
 
 ## Enlaces
 

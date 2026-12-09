@@ -79,7 +79,7 @@ Ejecuciones completas medidas (5 artículos, 2 llamadas al modelo por artículo)
 
 **Coste: ≈USD 0,12 por artículo**, estable. **Tiempo: entre 1,5 y 15 minutos por artículo**, según la carga de la API de Google. En la madrugada del 9 de diciembre muchas llamadas agotaron el límite de 300 s o recibieron HTTP 503, y se reintentaron. Tarifa: $0,75 / $3,75 por millón de tokens, vigente hasta el 31/12/2026 y el doble desde 2027, según fuentes de terceros, porque la página oficial requiere iniciar sesión. Las ejecuciones usaron el plan gratuito, así que el gasto real fue USD 0.
 
-`gemini-3.8-flash` produjo más reproducciones válidas (14 frente a 7), por eso es el recomendado para la revisión. El **consejo crítico** se aplicó después con `gemini-3.6-flash` (`python -m evidencelab.recouncil`): 3–7 minutos y ≈USD 0,03 adicionales por artículo; en Mathys no se completó porque se agotó la cuota diaria gratuita y el dossier lo indica. **Salida de entrega:** `reports-entrega/` (revisión 3.8 + consejo 3.6 + reglas deterministas reaplicadas con `python -m evidencelab.rerender`). Coste total estimado: **USD 0,70, ≈USD 0,14 por artículo**.
+`gemini-3.8-flash` produjo más reproducciones válidas (14 frente a 7), por eso es el recomendado para la revisión. El **consejo crítico** se aplicó después con `gemini-3.6-flash` (`python -m evidencelab.recouncil`): 3–7 minutos y ≈USD 0,03 adicionales por artículo; en Mathys no se completó porque se agotó la cuota diaria gratuita y el dossier lo indica. Por último, la **capa retórica** (fuerza de cada afirmación y función de 2–5 citas por artículo, todas validadas literalmente) se añadió con `python -m evidencelab.rhetoric` y `gemini-3.8-flash`: 4–16 minutos por artículo según la carga de la API, sin cambiar ningún veredicto. En Meigs, `gemini-3.8-flash` superó dos veces el límite de 300 s y se usó el resultado de `gemini-3.5-flash-lite`; el dossier lo indica. **Salida de entrega:** `reports-entrega/` (revisión 3.8 + consejo 3.6 + capa retórica + reglas deterministas reaplicadas con `python -m evidencelab.rerender`). Coste total estimado: **USD 0,80, ≈USD 0,16 por artículo**.
 
 `gemini-3-flash-preview` dio peores resultados en esta colección (respuestas truncadas por razonamiento oculto, intentos del consejo de *elevar* veredictos), así que no se recomienda; ver `FAILURE.md`, fallo 6.
 
@@ -107,7 +107,7 @@ Lo que exige datos individuales no suministrados (modelos GEE de Meigs, dbGaP co
 - Sin OCR propio ni lectura de figuras como imagen. RDA y XLS antiguos se inventarían pero no se interpretan.
 - Los recursos externos citados se detectan pero **no se descargan** todavía.
 - Las respuestas del modelo varían entre ejecuciones (los análisis elegidos no son siempre los mismos).
-- Plan gratuito de Gemini: 20 solicitudes por día y por modelo; cada artículo usa 2.
+- Plan gratuito de Gemini: 20 solicitudes por día y por modelo; cada artículo usa 2 en la revisión, más 1 para el consejo y 1 para la capa retórica.
 
 Fallos reales observados y corregidos: [FAILURE.md](FAILURE.md).
 
@@ -123,7 +123,7 @@ Fallos reales observados y corregidos: [FAILURE.md](FAILURE.md).
 python -m unittest discover -s tests
 ```
 
-117 pruebas sin red: citas inventadas, citas no literales, redondeo, transcripción, cuotas, reintentos, seguridad del AST, inyección en HTML, proveedores simulados. Varios casos reproducen fallos reales observados con el modelo.
+120 pruebas sin red: citas inventadas, citas no literales, redondeo, transcripción, cuotas, reintentos, seguridad del AST, inyección en HTML, proveedores simulados. Varios casos reproducen fallos reales observados con el modelo.
 
 ## Datos
 

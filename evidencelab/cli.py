@@ -13,6 +13,7 @@ from .checks import run_checks
 from .ingest import ingest_paper
 from .resources import discover_resources, resource_check
 from .analysis import reproduce_analyses
+from .council import run_council
 from .review import PROVIDERS, api_key, request_review
 from .dashboard import render_dashboard
 from .academic import LANGUAGES, render_academic_html, render_docx
@@ -45,10 +46,21 @@ def markdown(d: dict) -> str:
     for c in d['claims']:
         lines.extend(['', f"### {c['id']} — {safe(c['text'])}", f"**{c['verdict']}**", '', safe(c['rationale']),
                       '', 'Fuentes: ' + ', '.join(f"[{r}](#{r})" for r in c['citations'])])
+        strength = c.get('claim_strength')
+        if strength:
+            warn = ' ⚠ la redacción excede la evidencia' if strength.get('overstates_evidence') else ''
+            lines.append(f"\n_Fuerza de la afirmación: {strength['certainty']}{warn}. {safe(strength['note'])}_")
         for ev in c.get('evidence', []):
             lines.append('\n> ' + safe(ev['quote']).replace('\n', '\n> ') + f" ({ev['source_id']})")
     if not d['claims']:
         lines.append('\nPendiente: no se emiten veredictos científicos en modo inventario.')
+    lines += ['', '## Función retórica de las citas', '',
+              '_Describe cómo el texto usa sus referencias; no determina la verdad ni las intenciones del autor._']
+    for ctx in d.get('citation_contexts', []):
+        lines.append(f"\n- **{ctx['role']} · {ctx['stance']} · certeza {ctx['certainty']}**: {safe(ctx['explanation'])}\n"
+                     f"  > {safe(ctx['quote'])} ([{ctx['source_id']}](#{ctx['source_id']}))")
+    if not d.get('citation_contexts'):
+        lines.append('\nNo evaluada en este dossier.')
     lines += ['', '## Recursos externos citados (no consultados)', '',
               '| Tipo | Identificador | Archivo | Ubicación | Estado |', '|---|---|---|---|---|']
     for r in d.get('external_resources', []):
@@ -73,7 +85,23 @@ def markdown(d: dict) -> str:
     rec = d['recommendation']
     lines += ['', '## Recomendación', f"{rec['decision'] or 'Pendiente'} · confianza: {rec['confidence']}",
               *( [f"_{safe(rec['confidence_adjustment'])}_"] if rec.get('confidence_adjustment') else [] ), safe(rec['rationale']),
-              'Fuentes: ' + ', '.join(rec.get('citations', [])), '', '## Limitaciones y cobertura']
+              'Fuentes: ' + ', '.join(rec.get('citations', []))]
+    council = d.get('council')
+    if council is not None:
+        lines += ['', '## Debate del consejo crítico', '',
+                  '_Cuatro perspectivas (métodos, estadística, lógica, citas) desafían los veredictos. Cada objeción cita la fuente '
+                  'literalmente. Un código determinista decide: el consejo puede rebajar un veredicto, nunca elevarlo._']
+        for o in council.get('objections', []):
+            quotes = '; '.join(f"«{safe(e['quote'])}» ([{e['source_id']}](#{e['source_id']}))" for e in o['evidence'])
+            lines.append(f"\n- **{o['claim_id']} · {o['perspective']} · {o['severity']}** (propone {o['proposed_verdict']}): "
+                         f"{safe(o['objection'])}\n  Evidencia: {quotes}")
+        if not council.get('objections'):
+            lines.append('\nEl consejo no planteó objeciones con evidencia verificable.')
+        for c in council.get('changes', []):
+            lines.append(f"\n**Decisión:** {c['claim_id']} pasó de {c['from']} a {c['to']} ({c['perspectives']}).")
+        if council.get('dropped'):
+            lines.append(f"\n_{len(council['dropped'])} objeciones descartadas por no citar evidencia literal o por formato inválido._")
+    lines += ['', '## Limitaciones y cobertura']
     lines += ['- ' + safe(v) for v in d['limitations']]
     lines += ['', '## Detalles de ejecución', '```json', json.dumps(d['run'], ensure_ascii=False, indent=2), '```', '', '## Registro de fuentes']
     for source in d['sources']:
@@ -83,17 +111,105 @@ def markdown(d: dict) -> str:
     return '\n'.join(lines) + '\n'
 
 
+COHORT_TERMS = ['Framingham', 'UK Biobank', 'ROSMAP', 'Religious Orders Study', 'Rush Memory and Aging', 'TCGA',
+                'The Cancer Genome Atlas', 'NHANES', 'ADNI', 'GTEx', 'gnomAD', '1000 Genomes', 'HapMap', 'WTCCC',
+                'DIAGRAM', "Nurses' Health Study", 'ARIC', 'MESA', 'Rotterdam Study']
+
+
 def collection_summary(papers: list) -> dict:
+    """Deterministic cross-paper synthesis from the dossiers: verdicts, shared data, evidence still needed.
+
+    Only facts already present (with citations) in the dossiers are aggregated; nothing new is inferred.
+    """
     hashes = defaultdict(list)
     for paper in papers:
         for asset in paper['assets']:
-            if asset.get('sha256') and asset.get('bytes', 0) > 0 and asset['file'].lower().endswith(('.csv', '.xlsx', '.xls', '.rda', '.rds')):
+            if asset.get('sha256') and (asset.get('bytes') or 0) > 0 and asset['file'].lower().endswith(('.csv', '.xlsx', '.xls', '.rda', '.rds', '.tsv')):
                 hashes[asset['sha256']].append({'paper_id': paper['paper_id'], 'file': asset['file']})
     shared = [{'sha256': digest, 'files': items} for digest, items in hashes.items()
               if len({item['paper_id'] for item in items}) > 1]
-    return {'text': f'{len(papers)} dossiers generados. Coincidencias de archivos de datos detectadas por SHA-256: {len(shared)}. La coincidencia binaria no prueba independencia ni identidad de cohortes. No se evaluaron conflictos científicos entre artículos; no se infiere su ausencia.',
-            'shared_assets': shared, 'limitations': ['Conflictos entre estudios y reutilización parcial de cohortes requieren análisis semántico adicional.',
-            'Se necesitan datos originales, métodos ejecutables y revisión visual para las comprobaciones que exceden el material extraído.']}
+    # Same external dataset/repository identifier cited by more than one paper.
+    by_identifier = defaultdict(list)
+    for paper in papers:
+        for res in paper.get('external_resources', []):
+            if res['type'] in ('dataset', 'code', 'registry'):
+                by_identifier[res['identifier'].lower().rstrip('/')].append(
+                    {'paper_id': paper['paper_id'], 'identifier': res['identifier'], 'file': res['file'], 'location': res['location']})
+    shared_resources = [{'identifier': items[0]['identifier'], 'citations': items} for items in by_identifier.values()
+                        if len({i['paper_id'] for i in items}) > 1]
+    # Named cohorts mentioned in more than one paper's PDF text (a lead for possible sample overlap, not proof).
+    cohorts = []
+    for term in COHORT_TERMS:
+        hits = []
+        for paper in papers:
+            for src in paper.get('sources', []):
+                if src.get('kind') == 'pdf' and term.lower() in src.get('text', '').lower():
+                    hits.append({'paper_id': paper['paper_id'], 'file': src['file'], 'location': src['location']})
+                    break
+        if len({h['paper_id'] for h in hits}) > 1:
+            cohorts.append({'cohort': term, 'citations': hits})
+    table, needed, contradicted, failed = [], [], [], []
+    for paper in papers:
+        counts = defaultdict(int)
+        for claim in paper.get('claims', []):
+            counts[claim['verdict']] += 1
+            if claim['verdict'] == 'Contradicted':
+                contradicted.append({'paper_id': paper['paper_id'], 'claim': claim['text'], 'citations': claim.get('citations', [])})
+            if claim['verdict'] == 'Verified':
+                continue  # evidence already sufficient; only list what unverified claims still need
+            for item in (claim.get('verification_plan') or {}).get('data_needed', [])[:2]:
+                needed.append({'paper_id': paper['paper_id'], 'claim_id': claim['id'], 'data_needed': item})
+        reproductions = [c for c in paper.get('checks', []) if c['id'].startswith('analysis-')]
+        failed += [{'paper_id': paper['paper_id'], 'check': c['name'], 'details': c['details'][:240]}
+                   for c in reproductions if c['status'] == 'failed']
+        rec = paper.get('recommendation', {})
+        table.append({'paper_id': paper['paper_id'], 'status': paper.get('review_status'),
+                      'verified': counts['Verified'], 'contradicted': counts['Contradicted'],
+                      'cannot_be_assessed': counts['Cannot be assessed'],
+                      'reproductions_passed': sum(c['status'] == 'passed' for c in reproductions),
+                      'reproductions_failed': sum(c['status'] == 'failed' for c in reproductions),
+                      'decision': rec.get('decision'), 'confidence': rec.get('confidence')})
+    total = defaultdict(int)
+    for row in table:
+        for key in ('verified', 'contradicted', 'cannot_be_assessed', 'reproductions_passed'):
+            total[key] += row[key]
+    text = (f"{len(papers)} artículos revisados de forma independiente. Afirmaciones: {total['verified']} Verified, "
+            f"{total['contradicted']} Contradicted, {total['cannot_be_assessed']} Cannot be assessed; "
+            f"{total['reproductions_passed']} análisis rehechos con éxito a partir de los datos. "
+            f"Datos compartidos: {len(shared)} archivos idénticos (SHA-256) y {len(shared_resources)} conjuntos de datos o "
+            f"repositorios citados por más de un artículo; {len(cohorts)} cohortes nombradas en más de un artículo. "
+            + ('No se detectaron hallazgos contradictorios entre artículos dentro de lo comprobado; '
+               'como los artículos abordan preguntas distintas, la ausencia de conflicto no se interpreta como confirmación mutua.'
+               if not contradicted else f'{len(contradicted)} afirmaciones contradichas requieren atención (ver tabla).'))
+    return {'text': text, 'table': table, 'shared_assets': shared, 'shared_resources': shared_resources,
+            'shared_cohorts': cohorts, 'contradicted_claims': contradicted, 'failed_reproductions': failed,
+            'further_evidence_needed': needed,
+            'limitations': ['Conflictos entre estudios: solo se comparan los veredictos y datos extraídos; no se evaluó la compatibilidad científica de resultados de distintas preguntas.',
+                            'Una cohorte nombrada en dos artículos sugiere posible solapamiento de muestras; confirmarlo requiere los identificadores de participantes.']}
+
+
+def summary_markdown(summary: dict) -> str:
+    lines = ['# Resumen de la colección', '', summary['text'], '', '## Veredictos por artículo', '',
+             '| Artículo | Verified | Contradicted | Cannot be assessed | Análisis rehechos (ok/fallidos) | Recomendación |',
+             '|---|---:|---:|---:|---:|---|']
+    for r in summary['table']:
+        lines.append(f"| {r['paper_id']} | {r['verified']} | {r['contradicted']} | {r['cannot_be_assessed']} | "
+                     f"{r['reproductions_passed']}/{r['reproductions_failed']} | {r['decision'] or 'Pendiente'} ({r['confidence']}) |")
+    lines += ['', '## Hallazgos en conflicto', '']
+    lines += [f"- {c['paper_id']}: {c['claim']} — fuentes {', '.join(c['citations'])}" for c in summary['contradicted_claims']] or \
+             ['Ninguna afirmación quedó como Contradicted. Los artículos responden preguntas distintas; no se infiere confirmación mutua.']
+    if summary['failed_reproductions']:
+        lines += ['', 'Reproducciones que no coincidieron (pueden deberse a la reconstrucción del análisis):', '']
+        lines += [f"- {f['paper_id']}: {f['check']}. {f['details']}" for f in summary['failed_reproductions']]
+    lines += ['', '## Estudios que comparten datos', '']
+    shared_lines = [f"- Archivo idéntico (SHA-256 {s['sha256'][:12]}…): " + '; '.join(f"{i['paper_id']}/{i['file']}" for i in s['files']) for s in summary['shared_assets']]
+    shared_lines += [f"- Recurso {s['identifier']}: " + '; '.join(f"{i['paper_id']} ({i['file']}, {i['location']})" for i in s['citations']) for s in summary['shared_resources']]
+    shared_lines += [f"- Cohorte «{c['cohort']}» nombrada en: " + '; '.join(f"{i['paper_id']} ({i['file']}, {i['location']})" for i in c['citations']) for c in summary['shared_cohorts']]
+    lines += shared_lines or ['No se detectaron archivos idénticos, repositorios comunes ni cohortes nombradas en más de un artículo.']
+    lines += ['', '## Evidencia adicional necesaria', '']
+    lines += [f"- {n['paper_id']} ({n['claim_id']}): {n['data_needed']}" for n in summary['further_evidence_needed']] or ['No registrada.']
+    lines += ['', '## Límites', ''] + [f'- {v}' for v in summary['limitations']]
+    return '\n'.join(lines) + '\n'
 
 
 def main(argv=None):
@@ -105,6 +221,7 @@ def main(argv=None):
     parser.add_argument('--model', help='ID exacto del modelo del proveedor; obligatorio en modo ai')
     parser.add_argument('--language', choices=sorted(LANGUAGES), default='es', help='Idioma solicitado a IA y etiquetas del dossier; no traduce fuentes originales')
     parser.add_argument('--docx', action='store_true', help='Exportar Word académico (requiere python-docx)')
+    parser.add_argument('--no-council', action='store_true', help='Omitir el consejo crítico (una llamada menos por artículo)')
     parser.add_argument('--max-source-chars', type=int, default=100000)
     parser.add_argument('--input-usd-per-million', type=float)
     parser.add_argument('--output-usd-per-million', type=float)
@@ -172,6 +289,22 @@ def main(argv=None):
                         for item in review.get('validation_dropped', []):
                             dossier['limitations'].append(f"Descartado por validación ({item['section']} {item['item']}): {item['reason']}. No se incluye en el dossier.")
                         dossier['limitations'].append(json.dumps(meta['coverage'], ensure_ascii=False))
+                        if not dossier.get('citation_contexts'):
+                            dossier['limitations'].append('El modelo no aportó un análisis retórico válido de las citas.')
+                        # Step 3: critical council challenges the verdicts; deterministic adjudication.
+                        if not args.no_council:
+                            try:
+                                council, council_meta = run_council(inventory, dossier['checks'], dossier, args.provider,
+                                                                    args.model, args.language)
+                                dossier['council'] = council
+                                dossier['run']['council'] = council_meta
+                                if council_meta.get('validation_error'):
+                                    dossier['limitations'].append(f"Consejo crítico sin resultado válido: {council_meta['validation_error']}")
+                                for change in council['changes']:
+                                    dossier['limitations'].append(f"Consejo crítico: {change['claim_id']} pasó de {change['from']} a {change['to']} ({change['perspectives']}).")
+                            except Exception as exc:
+                                detail = str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__
+                                dossier['limitations'].append(f'Consejo crítico no completado ({detail}); se conserva la revisión sin él.')
                     else:
                         dossier['review_status'] = 'model_output_rejected'
                         dossier['limitations'].append('Respuesta del modelo rechazada: ' + meta.get('validation_error', 'formato inválido'))
@@ -188,7 +321,8 @@ def main(argv=None):
         dossier['run']['version'] = __version__
         dossier['run']['python'] = sys.version.split()[0]
         # Total per paper = analysis call + review call; unknown stays unknown, never guessed.
-        calls = [dossier['run'].get('usage', {}), dossier['run'].get('analysis', {}).get('usage', {})]
+        calls = [dossier['run'].get('usage', {}), (dossier['run'].get('analysis') or {}).get('usage', {}),
+                 (dossier['run'].get('council') or {}).get('usage', {})]
         totals = {k: sum((c.get(k) or 0) for c in calls) for k in ('input_tokens', 'output_tokens')}
         dossier['run']['total_tokens'] = totals
         if args.mode == 'inventory':
@@ -216,9 +350,7 @@ def main(argv=None):
                   'mode': args.mode, 'papers': papers, 'summary': collection_summary(papers),
                   'run': {'elapsed_seconds': round(time.perf_counter()-started, 3), 'version': __version__}}
     (output / 'collection.json').write_text(json.dumps(collection, ensure_ascii=False, indent=2), encoding='utf-8')
-    (output / 'collection-summary.md').write_text('# Resumen de colección\n\n' + collection['summary']['text'] + '\n\n' +
-        '\n'.join('- '+v for v in collection['summary']['limitations']) + '\n\n## Archivos idénticos\n\n```json\n' +
-        json.dumps(collection['summary']['shared_assets'], ensure_ascii=False, indent=2) + '\n```\n', encoding='utf-8')
+    (output / 'collection-summary.md').write_text(summary_markdown(collection['summary']), encoding='utf-8')
     render_dashboard(collection, output / 'index.html')
     print(f"Listo: {len(papers)} dossiers · {collection['run']['elapsed_seconds']} s · {output / 'index.html'}")
     return 0

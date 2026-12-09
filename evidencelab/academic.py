@@ -73,6 +73,11 @@ def sections(d, language='es'):
         blocks += [('claim', f"{index}. {claim['text']}"), ('p', f"{claim['verdict']}: {claim['rationale']}")]
         if claim.get('evidence_scope'):
             blocks.append(('meta', 'evidence_scope: ' + claim['evidence_scope']))
+        strength = claim.get('claim_strength')
+        if strength:
+            blocks.append(('meta', f"claim_strength: {strength['certainty']}"
+                                   + (' · overstates_evidence' if strength.get('overstates_evidence') else '')
+                                   + f" — {strength['note']}"))
         plan = claim.get('verification_plan')
         if plan:
             blocks.append(('meta', json.dumps(plan, ensure_ascii=False)))

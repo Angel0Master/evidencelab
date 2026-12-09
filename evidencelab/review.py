@@ -31,7 +31,12 @@ and verification_plan: {"analysis":"specific analysis needed", "data_needed":["n
 not a claim that execution occurred. Verified is forbidden for reported_only. Arithmetic requires a cited passed
 check and is not scientific validity. reproduced requires a cited passed check with scope exactly
 independent_reproduction; ordinary CSV checks are NOT independent reproduction.
-Optionally include citation_contexts: [{"source_id":"source containing citation", "quote":"exact original substring",
+Every claim also requires claim_strength: {"certainty":"assertive|hedged|unclear", "overstates_evidence":true|false,
+"note":"one sentence"}: how strongly the AUTHORS word the claim ("demonstrates" vs "suggests") and whether that wording
+goes beyond what their own design and data support (e.g. causal wording from an association, generalisation beyond
+the sample). This judges the text, never the authors' private intentions.
+REQUIRED: include 2-6 citation_contexts analysing how the paper uses its references (whenever the paper cites prior
+work): [{"source_id":"source containing citation", "quote":"exact original substring",
 "role":"support|contrast|background|method|limitation|unclear", "stance":"affirming|critical|neutral|mixed|unclear",
 "certainty":"assertive|hedged|unclear", "explanation":"observable textual function only",
 "cited_work_status":"unresolved|provided", "citations":[]}]. citations identifies supplied cited works, not the
@@ -196,6 +201,13 @@ def validate_review(raw: dict, sources: list, checks: list, require_v2: bool = F
             dropped.append({'section': 'claims.citations', 'item': cid, 'reason': f'Referencias sin cita textual eliminadas: {", ".join(unquoted)}'})
         if not any(by_id[sid]['file'].lower() == 'paper.pdf' for sid in citations):
             raise ValueError('Claim lacks citation to paper.pdf')
+        strength = claim.get('claim_strength')
+        if strength is not None:
+            # Optional enrichment: an invalid strength block is removed, it never invalidates the claim.
+            if not (isinstance(strength, dict) and strength.get('certainty') in {'assertive', 'hedged', 'unclear'}
+                    and type(strength.get('overstates_evidence')) is bool
+                    and isinstance(strength.get('note'), str) and strength['note'].strip()):
+                claim.pop('claim_strength')
         ids = claim.get('check_ids', [])
         if not isinstance(ids, list) or any(not isinstance(i, str) or i not in check_ids for i in ids):
             raise ValueError('Unknown computation cited')

@@ -65,7 +65,17 @@ paper.pdf + data/ + supplements/
 
 ## Resultados en la colección inicial
 
-Ejecución completa con `gemini-3.6-flash` (8 dic 2026): 5 artículos, **456 s** (≈91 s por artículo), 286.289 tokens de entrada y 91.447 de salida. Coste estimado **USD 0,56** (≈**USD 0,11 por artículo**) con la tarifa de $0,75 / $3,75 por millón de tokens (vigente hasta el 31/12/2026; el doble desde 2027, según fuentes de terceros, ya que la página oficial requiere iniciar sesión). Se ejecutó con el plan gratuito, así que el gasto real fue USD 0.
+Ejecuciones completas medidas (5 artículos, 2 llamadas al modelo por artículo):
+
+| Modelo | Fecha | Tiempo total | Por artículo | Tokens entrada / salida | Coste estimado |
+|---|---|---:|---:|---:|---:|
+| `gemini-3.6-flash` | 8 dic, 22:00 | 456 s | ≈91 s | 286.289 / 91.447 | USD 0,56 |
+| `gemini-3.6-flash` | 9 dic, 05:25 | 2.394 s | ≈479 s | 285.598 / 97.056 | USD 0,58 |
+| **`gemini-3.8-flash`** (recomendado) | 9 dic, 04:10 | 4.456 s | ≈891 s | 272.263 / 99.358 | USD 0,58 |
+
+**Coste: ≈USD 0,12 por artículo**, estable. **Tiempo: entre 1,5 y 15 minutos por artículo**, según la carga de la API de Google. En la madrugada del 9 de diciembre muchas llamadas agotaron el límite de 300 s o recibieron HTTP 503, y se reintentaron. Tarifa: $0,75 / $3,75 por millón de tokens, vigente hasta el 31/12/2026 y el doble desde 2027, según fuentes de terceros, porque la página oficial requiere iniciar sesión. Las ejecuciones usaron el plan gratuito, así que el gasto real fue USD 0.
+
+`gemini-3.8-flash` produjo más reproducciones válidas (14 frente a 7), por eso es el recomendado.
 
 Ejemplos de análisis rehechos con los datos (cada uno citado a su hoja y filas):
 
@@ -76,6 +86,9 @@ Ejemplos de análisis rehechos con los datos (cada uno citado a su hoja y filas)
 | Mathys 2019 | 1.031 genes diferencialmente expresados | Recalculado gen a gen: **1.031** ✔ |
 | Mathys 2019 | 95 % de DEG reprimidos en neuronas inhibitorias | Calculado **94,44 %** → redondea a 94 %: discrepancia menor señalada |
 | Meigs 2008 | 24,9 / 64,2 / 11,0 % por grupo de puntuación genética | Recalculado desde conteos ✔ |
+| Parsons 2008 | TP53 35 %, PTEN 26 %, EGFR 23 %… | Recalculado desde la tabla de alteraciones: 35,24 / 25,71 / 22,73 % ✔ |
+
+Los resultados varían entre ejecuciones, porque el modelo elige distintos análisis. Ejemplos de comportamiento honesto observados: reproducciones fallidas por un código mal planteado (p. ej., Mathys calculó 4.982 genes frente a 1.031) se marcan como *posible error de reconstrucción* y no como contradicción del artículo. Las cifras que solo se copian de una celda se marcan como transcripción, no como reproducción.
 
 Lo que exige datos individuales no suministrados (modelos GEE de Meigs, dbGaP con acceso controlado, matrices de Synapse) queda como **Cannot be assessed**, con el plan exacto de lo que haría falta.
 

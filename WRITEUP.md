@@ -27,9 +27,13 @@ Con una sola orden revisa una carpeta (o una colección) con `paper.pdf`, datos 
 
 ## Resultados en la colección inicial
 
+Resultados de ejecuciones reales (los análisis elegidos varían entre ejecuciones):
+
+- Meigs 2008: recalculó desde los conteos los porcentajes por grupo de puntuación genética (24,9 / 64,2 / 11,0 %) → 3 afirmaciones *Verified*. Dejó como *Cannot be assessed* los modelos que requieren microdatos de dbGaP y recomendó "Minor revision" con confianza baja por ese motivo.
 - Cohen 2018: recalculó a partir de los datos por muestra que 7 de 812 controles dieron positivo (especificidad >99 %) y la concordancia 138/153.
-- Mathys 2019: recalculó 1.031 genes diferencialmente expresados; detectó que el 95 % publicado para neuronas inhibitorias corresponde a 94,44 % en los datos.
-- Meigs 2008: recalculó los porcentajes por grupo de puntuación genética; dejó como no evaluables los modelos GEE que requieren datos individuales.
+- Mathys 2019: recalculó 1.031 genes diferencialmente expresados a partir de la tabla gen por gen.
+- Parsons 2008: recalculó las frecuencias de mutación (TP53 35,24 % ≈ 35 %, PTEN 25,71 % ≈ 26 %).
+- Al revisar los resultados encontramos que el modelo había aceptado 94,44 % como equivalente al 95 % publicado en Mathys. Ahora una regla determinista de redondeo lo marca (ver fallos documentados).
 
 ## Un fallo documentado
 
@@ -39,8 +43,8 @@ En la primera ejecución real, el sistema recomendó **"Accept" con confianza al
 
 - **Modelo:** Google Gemini `gemini-3.8-flash` (también probado `gemini-3.6-flash`) vía API `generateContent`. Adaptadores para OpenAI y Anthropic incluidos.
 - **Variable de entorno:** `GEMINI_API_KEY` (o `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` con `--provider`).
-- **Tiempo:** ≈91 s por artículo (5 artículos en 456 s).
-- **Coste estimado:** ≈USD 0,11 por artículo a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027).
+- **Tiempo:** entre 1,5 y 15 minutos por artículo, según la carga de la API (medido: 456 s para 5 artículos en horario normal; 74 min en una madrugada con la API saturada y reintentos).
+- **Coste estimado:** ≈USD 0,12 por artículo a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). Dos llamadas por artículo, ≈55.000 tokens de entrada y ≈20.000 de salida.
 - **Software:** Python 3.12, pypdf 6.4.1, openpyxl 3.1.5, pandas 3.0.1, python-docx 1.2.0. 106 pruebas automatizadas.
 
 ## Enlaces

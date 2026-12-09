@@ -127,4 +127,6 @@ python -m unittest discover -s tests
 
 ## Datos
 
-Los artículos de la colección y los dossiers generados **no se incluyen** en el repositorio: la licencia de redistribución no está confirmada y los dossiers contienen el texto extraído de los artículos.
+Los artículos de la colección y la salida completa (`dossier.json`, panel HTML) **no se incluyen** en el repositorio: la licencia de redistribución no está confirmada y esa salida contiene el texto extraído de los artículos.
+
+**Ejemplos de salida real:** [`examples/`](examples/) contiene los cinco dossiers de la entrega y el [resumen de la colección](examples/collection-summary.md). Son idénticos a `reports-entrega/`, salvo que el registro de fuentes final se sustituye por un índice de cada fuente citada (ID, archivo y ubicación, sin su texto completo). Las citas literales cortas que respaldan cada veredicto se conservan.

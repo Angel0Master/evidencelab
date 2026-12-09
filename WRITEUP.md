@@ -44,6 +44,8 @@ En Meigs, el miembro estadístico del consejo objetó un *Verified*: los porcent
 
 En la primera ejecución real, el sistema recomendó **"Accept" con confianza alta** para Meigs aunque 3 de sus 4 afirmaciones eran "Cannot be assessed": el modelo juzgó la claridad del texto, no su propia evidencia. Lo corregimos con una regla determinista que limita la confianza según la proporción de afirmaciones evaluadas (con prueba de regresión que reproduce ese caso). Este y otros seis fallos reales están en `FAILURE.md`.
 
+Los cinco dossiers de la entrega y el resumen de la colección pueden leerse sin ejecutar nada en la carpeta `examples/` del repositorio.
+
 ## Detalles de ejecución
 
 - **Modelos:** Google Gemini `gemini-3.8-flash` (revisión y reproducción) y `gemini-3.6-flash` (consejo crítico); `gemini-3.5-flash-lite` solo para la capa retórica de Meigs, tras dos tiempos de espera agotados con 3.8. Todo vía la API `generateContent`; `gemini-3-flash-preview` probado y descartado. Adaptadores para OpenAI y Anthropic incluidos.

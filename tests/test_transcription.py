@@ -29,10 +29,26 @@ class TranscriptionTests(unittest.TestCase):
         self.assertEqual(check['status'], 'passed')
         self.assertEqual(check['scope'], 'arithmetic')
 
-    def test_aggregation_over_rows_is_reproduction(self):
+    def test_real_case_summary_table_is_arithmetic_not_reproduction(self):
+        # Real council objection on Meigs: percentages from a 3-row CSV transcribed from a figure.
         check = make_check(1, dict(SPEC, reported_value='255'), SOURCES, ASSETS,
                            result={'computed': 255, 'reported': 255, 'match': True, 'rows_used': 3})
+        self.assertEqual((check['status'], check['scope']), ('passed', 'arithmetic'))
+
+    def test_sample_level_table_is_reproduction(self):
+        big = {'data/counts.csv': {'file': 'data/counts.csv', 'details': {'records_read': 1818}}}
+        check = make_check(1, dict(SPEC, reported_value='7'), SOURCES, big,
+                           result={'computed': 7, 'reported': 7, 'match': True, 'rows_used': 812})
         self.assertEqual(check['scope'], 'independent_reproduction')
+
+    def test_rescope_existing_dossier_without_api(self):
+        from evidencelab.analysis import rescope_dossier
+        dossier = {'assets': [ASSETS['data/counts.csv']], 'sources': SOURCES,
+                   'checks': [{'id': 'analysis-1', 'status': 'passed', 'scope': 'independent_reproduction', 'details': 'x.', 'citations': ['d1']}],
+                   'claims': [{'id': 'C1', 'verdict': 'Verified', 'evidence_scope': 'reproduced', 'check_ids': ['analysis-1']}]}
+        self.assertEqual(rescope_dossier(dossier), ['analysis-1'])
+        self.assertEqual(dossier['checks'][0]['scope'], 'arithmetic')
+        self.assertEqual(dossier['claims'][0]['evidence_scope'], 'arithmetic')
 
     def test_copied_cell_helper(self):
         self.assertTrue(_copied_cell(605, SOURCES, ['data/counts.csv']))

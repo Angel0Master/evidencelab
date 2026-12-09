@@ -223,6 +223,36 @@ def validate_spec(spec, pdf_by_id: dict, assets: dict) -> str | None:
     return validate_code(spec['code'], files)
 
 
+# Observed: the council objected that percentages recomputed from a 3-row summary CSV (itself transcribed
+# from a figure) were labelled "independent reproduction". Below this many data rows a table is treated as a
+# summary: recomputing from it checks arithmetic consistency, not the study's analysis.
+MIN_ROWS_INDEPENDENT = 30
+
+
+def rescope_dossier(dossier: dict, assets: dict | None = None) -> list:
+    """Re-apply the row threshold to an existing dossier (no API). Returns changed check IDs.
+
+    Claims that relied on a downgraded check move from evidence_scope 'reproduced' to 'arithmetic'
+    (Verified stays allowed only because a passed arithmetic check backs it).
+    """
+    assets = assets or {a['file']: a for a in dossier.get('assets', [])}
+    changed = []
+    for check in dossier.get('checks', []):
+        if check.get('scope') != 'independent_reproduction':
+            continue
+        files = {s['file'] for s in dossier.get('sources', []) if s['id'] in check.get('citations', [])} & set(assets)
+        if not any(_rows(assets[f]) >= MIN_ROWS_INDEPENDENT for f in files):
+            check['scope'] = 'arithmetic'
+            check['details'] += (f' Reclasificado como aritmética: los datos usados tienen menos de {MIN_ROWS_INDEPENDENT} '
+                                 'filas (tabla resumen), no datos a nivel de muestra.')
+            changed.append(check['id'])
+    independent = {c['id'] for c in dossier.get('checks', []) if c.get('scope') == 'independent_reproduction' and c.get('status') == 'passed'}
+    for claim in dossier.get('claims', []):
+        if claim.get('evidence_scope') == 'reproduced' and not independent & set(claim.get('check_ids') or []):
+            claim['evidence_scope'] = 'arithmetic'
+    return changed
+
+
 def _rows(asset: dict) -> int:
     details = asset.get('details', {})
     if 'records_read' in details:
@@ -293,8 +323,8 @@ def make_check(index: int, spec: dict, sources: list, assets: dict, reason: str 
             details += (' La discrepancia puede deberse a la reconstrucción del análisis (datos, filtros, '
                         'método o redondeo); no implica por sí sola que el paper sea incorrecto.')
         rows_used = result.get('rows_used')
-        if (status == 'passed' and type(rows_used) is int and rows_used > 1
-                and any(_rows(assets[f]) > 1 for f in files)):
+        if (status == 'passed' and type(rows_used) is int and rows_used >= MIN_ROWS_INDEPENDENT
+                and any(_rows(assets[f]) >= MIN_ROWS_INDEPENDENT for f in files)):
             scope = 'independent_reproduction'
         elif (type(rows_used) is not int or rows_used <= 1) and _copied_cell(result.get('computed'), sources, files):
             # Observed: models "reproduced" 41 by reading the cell 41 from a table transcribed from the paper.

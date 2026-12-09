@@ -52,6 +52,15 @@ class CouncilTests(unittest.TestCase):
         adjudicate(review, [objection('C1', severity='minor'), objection('C2', proposed='Verified')], [])
         self.assertEqual([c['verdict'] for c in review['claims']], ['Verified', 'Cannot be assessed'])
 
+    def test_readjudication_replaces_previous_note(self):
+        review = {'claims': [claim('C1', 'Verified', ['analysis-1'])]}
+        checks = [{'id': 'analysis-1', 'status': 'passed', 'scope': 'independent_reproduction'}]
+        adjudicate(review, [objection('C1')], checks)          # kept, "no resuelta"
+        checks[0]['scope'] = 'arithmetic'                       # rescoped later
+        adjudicate(review, [objection('C1')], checks)          # now downgraded
+        self.assertEqual(review['claims'][0]['rationale'].count('[Consejo crítico'), 1)
+        self.assertIn('rebajado', review['claims'][0]['rationale'])
+
     def test_disputed_contradiction_becomes_uncertain(self):
         review = {'claims': [claim('C1', 'Contradicted')]}
         adjudicate(review, [objection('C1')], [])
@@ -70,6 +79,24 @@ class CouncilTests(unittest.TestCase):
         self.assertEqual(review['recommendation']['confidence'], 'low')  # 0% assessed after downgrade
         self.assertTrue(review['questions'][0]['text'].startswith('[methods]'))
         self.assertEqual(meta['usage']['input_tokens'], 10)
+
+
+class UpgradeAttemptTests(unittest.TestCase):
+    @patch.dict('os.environ', {'GEMINI_API_KEY': 'k'})
+    @patch('evidencelab.review.urllib.request.urlopen')
+    def test_real_case_upgrade_attempt_not_copied_into_dossier(self, urlopen):
+        # Real gemini-3-flash-preview output: major objection "reported explicitly, so Verified".
+        bad = objection('C1', proposed='Verified')
+        response = {'candidates': [{'content': {'parts': [{'text': json.dumps({'objections': [bad]})}]}, 'finishReason': 'STOP'}],
+                    'usageMetadata': {'promptTokenCount': 1, 'candidatesTokenCount': 1}}
+        urlopen.return_value = io.StringIO(json.dumps(response))
+        review = {'claims': [claim('C1', 'Cannot be assessed')], 'questions': [], 'reporting_gaps': {'documented': [], 'missing': []},
+                  'recommendation': {'decision': 'Accept', 'confidence': 'low', 'rationale': 'x', 'citations': ['p1']}}
+        council, _ = run_council({'paper_id': 'p', 'sources': SOURCES}, [], review, 'gemini', 'm')
+        self.assertEqual(review['claims'][0]['verdict'], 'Cannot be assessed')
+        self.assertEqual(review['questions'], [])
+        self.assertEqual(review['reporting_gaps']['documented'], [])
+        self.assertTrue(council['objections'][0]['rejected_upgrade'])
 
 
 class SummaryTests(unittest.TestCase):

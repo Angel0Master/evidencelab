@@ -93,7 +93,8 @@ def markdown(d: dict) -> str:
                   'literalmente. Un código determinista decide: el consejo puede rebajar un veredicto, nunca elevarlo._']
         for o in council.get('objections', []):
             quotes = '; '.join(f"«{safe(e['quote'])}» ([{e['source_id']}](#{e['source_id']}))" for e in o['evidence'])
-            lines.append(f"\n- **{o['claim_id']} · {o['perspective']} · {o['severity']}** (propone {o['proposed_verdict']}): "
+            rejected = ' — _rechazada: la crítica no puede elevar un veredicto_' if o.get('rejected_upgrade') else ''
+            lines.append(f"\n- **{o['claim_id']} · {o['perspective']} · {o['severity']}** (propone {o['proposed_verdict']}){rejected}: "
                          f"{safe(o['objection'])}\n  Evidencia: {quotes}")
         if not council.get('objections'):
             lines.append('\nEl consejo no planteó objeciones con evidencia verificable.')
@@ -167,15 +168,18 @@ def collection_summary(papers: list) -> dict:
                       'verified': counts['Verified'], 'contradicted': counts['Contradicted'],
                       'cannot_be_assessed': counts['Cannot be assessed'],
                       'reproductions_passed': sum(c['status'] == 'passed' for c in reproductions),
+                      'independent': sum(c['status'] == 'passed' and c.get('scope') == 'independent_reproduction' for c in reproductions),
                       'reproductions_failed': sum(c['status'] == 'failed' for c in reproductions),
                       'decision': rec.get('decision'), 'confidence': rec.get('confidence')})
     total = defaultdict(int)
     for row in table:
-        for key in ('verified', 'contradicted', 'cannot_be_assessed', 'reproductions_passed'):
+        for key in ('verified', 'contradicted', 'cannot_be_assessed', 'reproductions_passed', 'independent'):
             total[key] += row[key]
     text = (f"{len(papers)} artículos revisados de forma independiente. Afirmaciones: {total['verified']} Verified, "
             f"{total['contradicted']} Contradicted, {total['cannot_be_assessed']} Cannot be assessed; "
-            f"{total['reproductions_passed']} análisis rehechos con éxito a partir de los datos. "
+            f"{total['reproductions_passed']} cálculos rehechos con éxito a partir de los datos, de los cuales "
+            f"{total['independent']} son reproducciones independientes sobre datos a nivel de muestra y el resto "
+            "comprobaciones aritméticas sobre tablas resumen. "
             f"Datos compartidos: {len(shared)} archivos idénticos (SHA-256) y {len(shared_resources)} conjuntos de datos o "
             f"repositorios citados por más de un artículo; {len(cohorts)} cohortes nombradas en más de un artículo. "
             + ('No se detectaron hallazgos contradictorios entre artículos dentro de lo comprobado; '
@@ -222,6 +226,7 @@ def main(argv=None):
     parser.add_argument('--language', choices=sorted(LANGUAGES), default='es', help='Idioma solicitado a IA y etiquetas del dossier; no traduce fuentes originales')
     parser.add_argument('--docx', action='store_true', help='Exportar Word académico (requiere python-docx)')
     parser.add_argument('--no-council', action='store_true', help='Omitir el consejo crítico (una llamada menos por artículo)')
+    parser.add_argument('--council-model', help='Modelo distinto para el consejo crítico (por defecto, el mismo --model)')
     parser.add_argument('--max-source-chars', type=int, default=100000)
     parser.add_argument('--input-usd-per-million', type=float)
     parser.add_argument('--output-usd-per-million', type=float)
@@ -295,7 +300,7 @@ def main(argv=None):
                         if not args.no_council:
                             try:
                                 council, council_meta = run_council(inventory, dossier['checks'], dossier, args.provider,
-                                                                    args.model, args.language)
+                                                                    args.council_model or args.model, args.language)
                                 dossier['council'] = council
                                 dossier['run']['council'] = council_meta
                                 if council_meta.get('validation_error'):

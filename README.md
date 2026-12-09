@@ -46,22 +46,26 @@ paper.pdf + data/ + supplements/
   2. Recursos citados ──► GEO, dbGaP, Synapse, GitHub, NCT, DOI… con su ubicación
   3. Cálculos deterministas (tasas, diferencias, sumas)
   4. Agente de reproducción ──► la IA escribe código pandas, se valida y ejecuta sobre los datos COMPLETOS
-  5. Revisión de afirmaciones ──► veredicto + citas literales + plan de comprobación
-  6. Validación determinista ──► IDs, citas literales, redondeo, calibración de confianza
-  7. Dossier + panel + resumen de colección
+  5. Revisión de afirmaciones ──► veredicto + citas literales + plan de comprobación + fuerza de la afirmación
+  6. Consejo crítico ──► métodos, estadística, lógica y citas desafían cada veredicto con evidencia citada
+  7. Validación y adjudicación deterministas ──► citas literales, redondeo, calibración; el consejo solo puede rebajar
+  8. Dossier + panel + resumen de colección (veredictos, datos compartidos, evidencia que falta)
 ```
 
 1. **Ingesta.** Texto por página de PDF (pypdf), cada fila de CSV, hojas de Excel, líneas de texto y código. Cada fragmento recibe un ID estable (hash de artículo, archivo, ubicación y texto). Detecta PDF escaneados con OCR sin espacios y lo advierte.
 2. **Recursos citados (regla 5(a)(ii)).** Detecta números de acceso y repositorios que cita el propio artículo. Los enlaces a evaluaciones de terceros (PubPeer, Retraction Watch…) se marcan como prohibidos y nunca se consultan (regla 5(b)). Las correcciones incluidas en la carpeta sí se usan.
 3. **Agente de reproducción.** La IA recibe encabezados y primeras filas de cada tabla y propone hasta 6 análisis que **derivan** cifras publicadas de otros datos (por ejemplo, especificidad a partir de resultados por muestra). Su código pasa una lista blanca AST (solo pandas, numpy, math, statistics, json, re; lectura solo de los archivos declarados; sin red, sistema de archivos, `eval`, ni escritura) y se ejecuta en un subproceso aislado del entorno: copia temporal de los datos, sin claves de API, límite de 60 s.
-4. **Revisión.** La IA extrae las afirmaciones principales y emite **Verified / Contradicted / Cannot be assessed**. Cada afirmación lleva citas literales y un plan de comprobación.
-5. **Validación determinista** (no depende del modelo):
+4. **Revisión.** La IA extrae las afirmaciones principales y emite **Verified / Contradicted / Cannot be assessed**. Cada afirmación lleva citas literales, un plan de comprobación y la **fuerza de la afirmación**: si los autores la expresan como certeza o como hipótesis, y si esa redacción excede lo que su diseño permite (p. ej., lenguaje causal para una asociación). También analiza la **función retórica de las citas** (apoyo, contraste, método, antecedente) sin atribuir intenciones a los autores.
+5. **Consejo crítico.** Una llamada adicional en la que cuatro perspectivas —**métodos, estadística, lógica y citas**— intentan refutar los veredictos del revisor. Cada objeción debe citar la fuente literalmente, o se descarta. La adjudicación es determinista: una objeción grave rebaja un *Verified* sin reproducción que lo respalde, o un *Contradicted* en disputa, a *Cannot be assessed*. **Criticar no es verificar: el consejo nunca puede subir un veredicto.** Las objeciones graves pasan a «problemas documentados» y «preguntas a los autores», con su cita.
+6. **Resumen de colección.** Tabla de veredictos y reproducciones por artículo, hallazgos en conflicto, archivos idénticos (SHA-256), conjuntos de datos y cohortes citados por más de un artículo, y la evidencia adicional que necesitaría cada afirmación no verificada.
+7. **Validación determinista** (no depende del modelo):
    - Cada cita debe existir **literalmente** en la fuente citada (solo se ignoran espacios y guiones de fin de línea).
    - Un elemento inválido se descarta y queda registrado; no se pierde el resto del dossier.
    - `Verified` exige un cálculo aprobado; el texto publicado por sí solo no basta.
    - **Redondeo:** el valor calculado se redondea a la precisión publicada; si no coincide, la reproducción falla aunque el modelo la diera por buena.
    - **Transcripción ≠ reproducción:** si el "cálculo" solo copia una celda que ya contiene el número publicado, se marca como consistencia de transcripción.
    - **Calibración:** la confianza de la recomendación se limita según la proporción de afirmaciones realmente evaluadas.
+   - **Reproducción independiente ≠ aritmética:** solo cuenta como reproducción un cálculo sobre datos a nivel de muestra (≥30 filas); recalcular desde una tabla resumen es una comprobación aritmética.
 
 ## Resultados en la colección inicial
 
@@ -75,7 +79,11 @@ Ejecuciones completas medidas (5 artículos, 2 llamadas al modelo por artículo)
 
 **Coste: ≈USD 0,12 por artículo**, estable. **Tiempo: entre 1,5 y 15 minutos por artículo**, según la carga de la API de Google. En la madrugada del 9 de diciembre muchas llamadas agotaron el límite de 300 s o recibieron HTTP 503, y se reintentaron. Tarifa: $0,75 / $3,75 por millón de tokens, vigente hasta el 31/12/2026 y el doble desde 2027, según fuentes de terceros, porque la página oficial requiere iniciar sesión. Las ejecuciones usaron el plan gratuito, así que el gasto real fue USD 0.
 
-`gemini-3.8-flash` produjo más reproducciones válidas (14 frente a 7), por eso es el recomendado.
+`gemini-3.8-flash` produjo más reproducciones válidas (14 frente a 7), por eso es el recomendado para la revisión. El **consejo crítico** se aplicó después con `gemini-3.6-flash` (`python -m evidencelab.recouncil`): 3–7 minutos y ≈USD 0,03 adicionales por artículo; en Mathys no se completó porque se agotó la cuota diaria gratuita y el dossier lo indica. **Salida de entrega:** `reports-entrega/` (revisión 3.8 + consejo 3.6 + reglas deterministas reaplicadas con `python -m evidencelab.rerender`). Coste total estimado: **USD 0,70, ≈USD 0,14 por artículo**.
+
+`gemini-3-flash-preview` dio peores resultados en esta colección (respuestas truncadas por razonamiento oculto, intentos del consejo de *elevar* veredictos), así que no se recomienda; ver `FAILURE.md`, fallo 6.
+
+Resumen de la entrega: **4 Verified, 20 Cannot be assessed, 0 Contradicted; 14 cálculos rehechos con éxito, de ellos 4 reproducciones independientes sobre datos a nivel de muestra** (Mathys) y el resto comprobaciones aritméticas sobre tablas resumen.
 
 Ejemplos de análisis rehechos con los datos (cada uno citado a su hoja y filas):
 
@@ -107,8 +115,7 @@ Fallos reales observados y corregidos: [FAILURE.md](FAILURE.md).
 
 - **12 idiomas** (`--language es|en|fr|pt|de|it|ar|zh|ja|ko|ru|hi`), con escritura de derecha a izquierda para árabe. Las citas se conservan siempre en su idioma original.
 - Dossier académico con formato basado en APA 7 (carta, márgenes de 1", doble espacio, numeración). No se inventan metadatos bibliográficos.
-- Función retórica de las citas (apoyo, contraste, método…) sin inferir intenciones del autor.
-- Diseño de un consejo multiagente de revisión: [ARQUITECTURA-REVISION.md](ARQUITECTURA-REVISION.md) (no implementado).
+- Diseño ampliado del consejo (rondas de réplica, más especialidades como psicología o ética, activación según el tipo de estudio): [ARQUITECTURA-REVISION.md](ARQUITECTURA-REVISION.md). Implementado hoy: una ronda con cuatro perspectivas y adjudicación determinista.
 
 ## Pruebas
 
@@ -116,7 +123,7 @@ Fallos reales observados y corregidos: [FAILURE.md](FAILURE.md).
 python -m unittest discover -s tests
 ```
 
-106 pruebas sin red: citas inventadas, citas no literales, redondeo, transcripción, cuotas, reintentos, seguridad del AST, inyección en HTML, proveedores simulados. Varios casos reproducen fallos reales observados con el modelo.
+117 pruebas sin red: citas inventadas, citas no literales, redondeo, transcripción, cuotas, reintentos, seguridad del AST, inyección en HTML, proveedores simulados. Varios casos reproducen fallos reales observados con el modelo.
 
 ## Datos
 

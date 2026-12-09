@@ -72,6 +72,7 @@ class SpecTests(unittest.TestCase):
     def test_unknown_paper_source_rejected(self):
         self.assertIn('paper_source_id', validate_spec(dict(SPEC, paper_source_id='src_csv1'), {'src_pdf': PDF}, ASSETS))
 
+    @patch.object(analysis, 'MIN_ROWS_INDEPENDENT', 2)  # scope logic with a tiny fixture; threshold tested separately
     def test_scope_independent_only_when_passed(self):
         ok = {'computed': 30, 'reported': 30, 'match': True, 'rows_used': 3, 'explanation': 'x'}
         passed = make_check(1, SPEC, INVENTORY['sources'], ASSETS, result=ok)
@@ -113,6 +114,7 @@ class ExecutionTests(unittest.TestCase):
 
     @unittest.skipUnless(HAS_PANDAS, 'pandas no instalado')
     @patch.dict('os.environ', ENV)
+    @patch.object(analysis, 'MIN_ROWS_INDEPENDENT', 2)
     @patch('evidencelab.analysis.urllib.request.urlopen')
     def test_end_to_end_passed_failed_rejected_timeout(self, urlopen):
         wrong = CODE.replace("'reported': 30.0, 'match': abs(m - 30.0)", "'reported': 35.0, 'match': abs(m - 35.0)")

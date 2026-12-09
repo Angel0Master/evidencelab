@@ -59,6 +59,24 @@ Yet the recommendation was **Accept, confidence: high**, justified by the paper 
 
 **Fix:** if a normal match fails, quotes are compared with all whitespace removed (every letter, digit, punctuation mark and capital must still match in order), and the dossier warns that the page has a defective OCR layer. Test: `test_real_case_ocr_without_spaces`.
 
+## Failure 6: a weaker model used the council to argue for upgrades
+
+**Observed (9 Dec 2026, full run with `gemini-3-flash-preview`, council enabled):** the model ran out of output tokens in 4 of 5 papers (`MAX_TOKENS`, heavy hidden reasoning), and its council raised "major" objections such as *"Cannot be assessed is wrong because the paper explicitly reports the sensitivity"*, proposing **Verified**.
+
+**What held:** the adjudication rule that criticism can never upgrade a verdict blocked every one of these (0 verdict changes). A reported number is not a verification.
+
+**What failed:** those rejected objections were still copied into "documented problems" and "questions for authors", polluting the dossier with arguments the system itself had rejected.
+
+**Fix:** objections that propose a less cautious verdict are kept only in the council log, marked *rejected: criticism cannot raise a verdict*, and never copied into the dossier; the council prompt now states that reported text never makes a claim Verified. Test: `test_real_case_upgrade_attempt_not_copied_into_dossier`. Model choice matters: we keep `gemini-3.8-flash` for review and `gemini-3.6-flash` for the council, both measured on this collection.
+
+## Failure 7: our own system overstated its evidence, and the critical council caught it
+
+**Observed (9 Dec 2026):** when the council (`gemini-3.6-flash`) was applied to the final `gemini-3.8-flash` review of Meigs, its statistics member objected that claim C3 was labelled *Verified (reproduced)* although the percentages were recomputed by dividing **grouped counts from a 3-row CSV transcribed from the paper's figure**.
+
+**The council was right.** EvidenceLab labelled a check "independent reproduction" whenever the code used more than one row. Recomputing 24.9% from 605/2434 checks arithmetic consistency with a summary table; it does not reproduce the study's analysis. Our rule turned arithmetic into reproduction, which overstated the evidence. That is exactly the error the challenge's "judgment under uncertainty" criterion penalises.
+
+**Fix:** independent reproduction now requires sample-level data (at least 30 data rows in the file and in the computation); smaller tables are summary tables and their checks are *arithmetic*. `rescope_dossier` re-applies the rule to existing outputs, and `python -m evidencelab.rerender` re-runs every deterministic rule without any API call. Result on Meigs: all 5 checks became arithmetic, the council's stored objection then downgraded C3 to *Cannot be assessed*, and C1/C2 stayed *Verified* with the honest scope "arithmetic". Mathys keeps its 4 independent reproductions (tables with thousands of gene rows). Tests: `test_real_case_summary_table_is_arithmetic_not_reproduction`, `test_rescope_existing_dossier_without_api`.
+
 ## Known structural limitation: an authentic quote can support a wrong claim
 
 The validator checks that every cited source ID exists and every quote appears verbatim in that source. It does **not** check that the quote logically supports the claim. A claim stating "999 participants" with an authentic quote saying "100 participants" passes mechanical validation. This is reproduced in `tests/test_review.py::test_semantic_limitation_is_explicit`. For that reason, model reviews are labelled `model_review_unconfirmed` and need human confirmation.

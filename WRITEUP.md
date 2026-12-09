@@ -15,8 +15,9 @@ Con una sola orden revisa una carpeta (o una colección) con `paper.pdf`, datos 
 1. **Ingesta trazable.** Cada página, fila, celda y línea recibe un ID estable. Toda cita del dossier apunta a uno de esos IDs.
 2. **Recursos citados.** Detecta datasets, repositorios y registros que cita el propio artículo (GEO, dbGaP, Synapse, GitHub, NCT…). Los sitios de evaluaciones de terceros se bloquean (regla 5(b)).
 3. **Agente de reproducción.** La IA ve la estructura de cada tabla y escribe código pandas que **deriva** las cifras publicadas a partir de otros datos. El código pasa una lista blanca AST y se ejecuta en un subproceso sin claves, sobre una copia de los datos, con límite de tiempo.
-4. **Revisión.** La IA evalúa las afirmaciones principales usando esos cálculos como evidencia.
-5. **Validación determinista.** El modelo no tiene la última palabra: cada cita debe existir literalmente en su fuente, el valor calculado se redondea a la precisión publicada, una celda copiada no cuenta como reproducción, `Verified` exige un cálculo aprobado y la confianza se limita según cuánto se pudo comprobar.
+4. **Revisión.** La IA evalúa las afirmaciones principales usando esos cálculos como evidencia, registra la fuerza con que los autores las expresan (y si exceden su evidencia) y la función retórica de sus citas.
+5. **Consejo crítico.** Cuatro perspectivas —métodos, estadística, lógica y citas— intentan refutar cada veredicto; toda objeción debe citar la fuente literalmente. Un código determinista adjudica: puede rebajar veredictos, nunca subirlos.
+6. **Validación determinista.** El modelo no tiene la última palabra: cada cita debe existir literalmente en su fuente, el valor calculado se redondea a la precisión publicada, una celda copiada no cuenta como reproducción, `Verified` exige un cálculo aprobado y la confianza se limita según cuánto se pudo comprobar.
 
 ## Decisiones de diseño
 
@@ -35,17 +36,22 @@ Resultados de ejecuciones reales (los análisis elegidos varían entre ejecucion
 - Parsons 2008: recalculó las frecuencias de mutación (TP53 35,24 % ≈ 35 %, PTEN 25,71 % ≈ 26 %).
 - Al revisar los resultados encontramos que el modelo había aceptado 94,44 % como equivalente al 95 % publicado en Mathys. Ahora una regla determinista de redondeo lo marca (ver fallos documentados).
 
+## El consejo crítico corrigió al propio sistema
+
+En Meigs, el miembro estadístico del consejo objetó un *Verified*: los porcentajes se habían recalculado desde una tabla resumen de 3 filas transcrita de una figura, no desde datos individuales. Tenía razón: EvidenceLab lo había etiquetado como "reproducción". Endurecimos la regla (la reproducción independiente exige datos a nivel de muestra), la reaplicamos sin llamar a la API y el veredicto bajó a *Cannot be assessed*. Es el comportamiento que buscamos: el sistema desconfía de sí mismo y lo deja trazado.
+
 ## Un fallo documentado
 
-En la primera ejecución real, el sistema recomendó **"Accept" con confianza alta** para Meigs aunque 3 de sus 4 afirmaciones eran "Cannot be assessed": el modelo juzgó la claridad del texto, no su propia evidencia. Lo corregimos con una regla determinista que limita la confianza según la proporción de afirmaciones evaluadas (con prueba de regresión que reproduce ese caso). Este y otros cuatro fallos reales están en `FAILURE.md`.
+En la primera ejecución real, el sistema recomendó **"Accept" con confianza alta** para Meigs aunque 3 de sus 4 afirmaciones eran "Cannot be assessed": el modelo juzgó la claridad del texto, no su propia evidencia. Lo corregimos con una regla determinista que limita la confianza según la proporción de afirmaciones evaluadas (con prueba de regresión que reproduce ese caso). Este y otros seis fallos reales están en `FAILURE.md`.
 
 ## Detalles de ejecución
 
-- **Modelo:** Google Gemini `gemini-3.8-flash` (también probado `gemini-3.6-flash`) vía API `generateContent`. Adaptadores para OpenAI y Anthropic incluidos.
+- **Modelos:** Google Gemini `gemini-3.8-flash` (revisión y reproducción) y `gemini-3.6-flash` (consejo crítico) vía API `generateContent`; `gemini-3-flash-preview` probado y descartado. Adaptadores para OpenAI y Anthropic incluidos.
+- **Llamadas por artículo:** 3 (reproducción, revisión, consejo).
 - **Variable de entorno:** `GEMINI_API_KEY` (o `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` con `--provider`).
 - **Tiempo:** entre 1,5 y 15 minutos por artículo, según la carga de la API (medido: 456 s para 5 artículos en horario normal; 74 min en una madrugada con la API saturada y reintentos).
-- **Coste estimado:** ≈USD 0,12 por artículo a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). Dos llamadas por artículo, ≈55.000 tokens de entrada y ≈20.000 de salida.
-- **Software:** Python 3.12, pypdf 6.4.1, openpyxl 3.1.5, pandas 3.0.1, python-docx 1.2.0. 106 pruebas automatizadas.
+- **Coste estimado:** ≈USD 0,14 por artículo con consejo (USD 0,70 la colección) a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). ≈74.000 tokens de entrada y ≈23.000 de salida por artículo.
+- **Software:** Python 3.12, pypdf 6.4.1, openpyxl 3.1.5, pandas 3.0.1, python-docx 1.2.0. 117 pruebas automatizadas.
 
 ## Enlaces
 

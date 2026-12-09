@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "evidencelab"
+version = "0.1.0"
+description = "Scientific evidence auditing with traceable sources and conservative verdicts"
+requires-python = ">=3.11"
+dependencies = ["pypdf==6.4.1", "openpyxl==3.1.5", "python-docx==1.2.0", "pandas==3.0.1", "numpy==2.3.5"]
+
+[project.scripts]
+evidencelab = "evidencelab.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["evidencelab*"]

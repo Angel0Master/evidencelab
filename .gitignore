@@ -1,0 +1,32 @@
+# Environment and build artefacts
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Secrets: API keys live only in environment variables
+.env
+.env.*
+!.env.example
+
+# Third-party papers and data (redistribution licence not confirmed)
+collection/
+*.zip
+
+# Generated outputs: they embed full extracted text of the papers
+reports/
+reports-*/
+
+# Copyrighted reference material extracted locally (APA guide)
+reference/
+
+# Personal working notes and local-only helpers
+EMPIEZA-AQUI.md
+CONTROL-MOVIL.md
+ABRIR-CLAUDE-MOVIL.cmd
+mobile-inbox/
+
+# Local previews
+.browser-preview/
+*.png
+.DS_Store

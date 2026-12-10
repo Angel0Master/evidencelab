@@ -30,3 +30,6 @@ mobile-inbox/
 .browser-preview/
 *.png
 .DS_Store
+
+# Private presentation notes
+GUION-VIDEO.md

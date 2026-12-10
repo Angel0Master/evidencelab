@@ -24,7 +24,7 @@ Con una sola orden revisa una carpeta (o una colección) con `paper.pdf`, datos 
 - **Trazabilidad primero.** Se prefiere descartar un hallazgo antes que publicarlo con una cita inventada. Los elementos inválidos se eliminan uno a uno y quedan registrados en el dossier.
 - **Código para lo verificable, modelo para el juicio.** Los cálculos, comparaciones y redondeos los hace Python; el modelo propone análisis e interpreta.
 - **"Cannot be assessed" es una respuesta válida.** Si faltan datos individuales (p. ej., dbGaP con acceso controlado), el dossier dice exactamente qué haría falta.
-- **Barato y rápido.** Tres llamadas por artículo (reproducción, revisión y consejo) con modelos Flash.
+- **Barato y rápido.** Cuatro llamadas por artículo (reproducción, revisión, consejo y capa retórica) con modelos Flash.
 
 ## Resultados en la colección inicial
 
@@ -48,11 +48,11 @@ Los cinco dossiers de la entrega y el resumen de la colección pueden leerse sin
 
 ## Detalles de ejecución
 
-- **Modelos:** Google Gemini `gemini-3.8-flash` (revisión y reproducción) y `gemini-3.6-flash` (consejo crítico); `gemini-3.5-flash-lite` solo para la capa retórica de Meigs, tras dos tiempos de espera agotados con 3.8. Todo vía la API `generateContent`; `gemini-3-flash-preview` probado y descartado. Adaptadores para OpenAI y Anthropic incluidos.
+- **Modelos:** Google Gemini `gemini-3.8-flash` (revisión y reproducción) y `gemini-3.6-flash` (consejo crítico); `gemini-3.5-flash-lite` (capa retórica de los cinco artículos). Todo vía la API `generateContent`; `gemini-3-flash-preview` probado y descartado. Adaptadores para OpenAI y Anthropic incluidos.
 - **Llamadas por artículo:** 4 (reproducción, revisión, consejo, capa retórica).
 - **Variable de entorno:** `GEMINI_API_KEY` (o `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` con `--provider`).
 - **Tiempo:** revisión entre 1,5 y 15 minutos por artículo según la carga de la API, más 3–7 min de consejo y 4–16 min de capa retórica (medido: 456 s para 5 artículos en horario normal; 74 min en una madrugada con la API saturada y reintentos).
-- **Coste estimado:** ≈USD 0,16 por artículo con consejo y capa retórica (USD 0,80 la colección; detalle por artículo en cada dossier) a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). ≈74.000 tokens de entrada y ≈23.000 de salida por artículo.
+- **Coste estimado:** ≈USD 0,17 por artículo con consejo y capa retórica (USD 0,84 la colección; detalle por artículo en cada dossier) a $0,75 / $3,75 por millón de tokens (tarifa hasta el 31/12/2026; el doble a partir de 2027). ≈74.000 tokens de entrada y ≈23.000 de salida por artículo.
 - **Software:** Python 3.12, pypdf 6.4.1, openpyxl 3.1.5, pandas 3.0.1, python-docx 1.2.0. 120 pruebas automatizadas.
 
 ## Enlaces

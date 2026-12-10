@@ -58,4 +58,4 @@ Los cinco dossiers de la entrega y el resumen de la colección pueden leerse sin
 ## Enlaces
 
 - Repositorio: https://github.com/Angel0Master/evidencelab
-- Video: **[PEGAR URL DEL VIDEO]**
+- Video: https://youtu.be/j-ANf-OBbxA

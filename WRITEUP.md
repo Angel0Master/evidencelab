@@ -1,4 +1,4 @@
-# EvidenceLab — cada afirmación, frente a su evidencia
+﻿# EvidenceLab — cada afirmación, frente a su evidencia
 
 *Texto para el Writeup de Kaggle. Copiar desde aquí.*
 
@@ -57,5 +57,5 @@ Los cinco dossiers de la entrega y el resumen de la colección pueden leerse sin
 
 ## Enlaces
 
-- Repositorio: **[PEGAR URL DE GITHUB]**
+- Repositorio: https://github.com/Angel0Master/evidencelab
 - Video: **[PEGAR URL DEL VIDEO]**

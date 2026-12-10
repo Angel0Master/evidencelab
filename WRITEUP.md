@@ -24,7 +24,7 @@ Con una sola orden revisa una carpeta (o una colección) con `paper.pdf`, datos 
 - **Trazabilidad primero.** Se prefiere descartar un hallazgo antes que publicarlo con una cita inventada. Los elementos inválidos se eliminan uno a uno y quedan registrados en el dossier.
 - **Código para lo verificable, modelo para el juicio.** Los cálculos, comparaciones y redondeos los hace Python; el modelo propone análisis e interpreta.
 - **"Cannot be assessed" es una respuesta válida.** Si faltan datos individuales (p. ej., dbGaP con acceso controlado), el dossier dice exactamente qué haría falta.
-- **Barato y rápido.** Dos llamadas por artículo con un modelo Flash.
+- **Barato y rápido.** Tres llamadas por artículo (reproducción, revisión y consejo) con modelos Flash.
 
 ## Resultados en la colección inicial
 
